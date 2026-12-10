@@ -37,7 +37,7 @@ and `describe` reports `tee`.
 
 | Tag | Commit |
 | --- | --- |
-| `v1.1.0` | (published with the tag, on the release page) |
+| `v1.1.0` | `f7e8d56cb0a513562faaa4061fb17dea440aa7bd` |
 | `v1.0.0` | `1e2c7cfed8fe8fa63fb0fc8dee6773444c4286f6` |
 
 - **Tags are never moved.** To pin the content rather than the name, install by commit:
