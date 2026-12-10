@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyInfo
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import android.security.keystore.StrongBoxUnavailableException
 import android.security.keystore.UserNotAuthenticatedException
@@ -43,6 +44,8 @@ private const val REUSE_SECONDS = 300
 class NoDeviceLockException : CodedException("no_device_lock", "This phone has no screen lock. Set a PIN, pattern or password first.", null)
 class NoKeyException : CodedException("no_key", "That key is not on this phone.", null)
 class UnknownKeyException : CodedException("unknown_key", "The key is device, agent or agent:<slot>.", null)
+// The phone made the key unusable, as Android does when the screen lock is removed. Make a new key.
+class KeyInvalidatedException : CodedException("key_invalidated", "The phone no longer allows this key. Make a new one.", null)
 
 private fun aliasOf(which: String) = ALIASES[which]
   ?: SLOT.matchEntire(which)?.let { "fascia.agent.${it.groupValues[1]}.v1" }
@@ -109,10 +112,14 @@ class FasciaKeyModule : Module() {
       }
       try {
         promise.resolve(sign())
+      } catch (e: KeyPermanentlyInvalidatedException) {
+        promise.reject(KeyInvalidatedException())
       } catch (e: UserNotAuthenticatedException) {
         askForUnlock(title, reason, promise) {
           try {
             promise.resolve(sign())
+          } catch (inner: KeyPermanentlyInvalidatedException) {
+            promise.reject(KeyInvalidatedException())
           } catch (inner: Exception) {
             promise.reject("sign_failed", inner.message ?: "Signing failed", inner)
           }
@@ -121,6 +128,16 @@ class FasciaKeyModule : Module() {
         promise.reject("sign_failed", e.message ?: "Signing failed", e)
       }
     }.runOnQueue(Queues.MAIN)
+  }
+
+  // What the unlock prompt's error means for the member. A fingerprint is never required: the
+  // device PIN, pattern or password always works, so a phone with no fingerprint enrolled signs.
+  private fun unlockCode(errorCode: Int) = when (errorCode) {
+    BiometricPrompt.ERROR_USER_CANCELED, BiometricPrompt.ERROR_NEGATIVE_BUTTON, BiometricPrompt.ERROR_CANCELED, BiometricPrompt.ERROR_TIMEOUT -> "unlock_cancelled"
+    BiometricPrompt.ERROR_LOCKOUT, BiometricPrompt.ERROR_LOCKOUT_PERMANENT -> "unlock_locked_out"
+    BiometricPrompt.ERROR_NO_DEVICE_CREDENTIAL -> "no_device_lock"
+    BiometricPrompt.ERROR_HW_UNAVAILABLE, BiometricPrompt.ERROR_HW_NOT_PRESENT, BiometricPrompt.ERROR_NO_BIOMETRICS -> "unlock_unavailable"
+    else -> "unlock_failed"
   }
 
   private fun keyStore(): KeyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
@@ -158,8 +175,12 @@ class FasciaKeyModule : Module() {
         else -> "software"
       }
     } else {
+      // Before API 31 Android does not say which hardware holds a key. A phone without StrongBox can
+      // only have used the TEE; on one with StrongBox the key is in one of the two, so say hardware.
       @Suppress("DEPRECATION")
-      if (info.isInsideSecureHardware) "tee" else "software"
+      val inside = info.isInsideSecureHardware
+      val hasStrongBox = Build.VERSION.SDK_INT >= 28 && context.packageManager.hasSystemFeature(PackageManager.FEATURE_STRONGBOX_KEYSTORE)
+      if (!inside) "software" else if (hasStrongBox) "hardware" else "tee"
     }
     return mapOf(
       "curve" to "P-256",
@@ -190,13 +211,13 @@ class FasciaKeyModule : Module() {
   private fun askForUnlock(title: String, reason: String, promise: Promise, onUnlocked: () -> Unit) {
     val activity = appContext.currentActivity as? FragmentActivity
     if (activity == null) {
-      promise.reject("no_activity", "The app is not in the foreground", null)
+      promise.reject("unlock_unavailable", "The app is not in the foreground", null)
       return
     }
     val prompt = BiometricPrompt(activity, ContextCompat.getMainExecutor(activity), object : BiometricPrompt.AuthenticationCallback() {
       override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) = onUnlocked()
       override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
-        promise.reject("unlock_cancelled", errString.toString(), null)
+        promise.reject(unlockCode(errorCode), errString.toString(), null)
       }
     })
     val builder = BiometricPrompt.PromptInfo.Builder()

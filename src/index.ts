@@ -13,7 +13,9 @@ export type KeyDescription = {
   publicKey: string;
   // False only for a software key: an iOS simulator, or a phone without secure hardware.
   hardware: boolean;
-  securityLevel: 'strongbox' | 'tee' | 'secure-enclave' | 'software';
+  // Where the key actually is, read from the key itself. 'hardware' is Android before API 31 on a
+  // phone with StrongBox, where Android does not say whether StrongBox or the TEE holds the key.
+  securityLevel: 'strongbox' | 'tee' | 'hardware' | 'secure-enclave' | 'software';
   // Whether signing needs the fingerprint, face or PIN. Android always reports it; iOS only from create.
   userPresence?: boolean;
 };
@@ -23,6 +25,31 @@ export type KeyDescription = {
 //   agent          a community's key, held by its custodian (the first, single slot)
 //   agent:<slot>   one community's key each, so a custodian can hold several; <slot> is 8 to 32
 //                  characters of a-z and 0-9, chosen by the app
+// The code on a failed call, the same on Android and iOS. A fingerprint or face is never required:
+// the device PIN, pattern or passcode always unlocks the key.
+//   no_key              no key in that slot (on iOS also after the passcode is removed)
+//   unknown_key         not device, agent or agent:<slot>
+//   no_device_lock      the phone has no screen lock, at create or at sign
+//   key_invalidated     the phone no longer allows the key (Android, after the screen lock is
+//                       removed); make a new key and restore the passport through a steward
+//   unlock_cancelled    the member or the system closed the unlock prompt
+//   unlock_locked_out   too many failed attempts; the phone's own lock-out applies
+//   unlock_unavailable  the prompt could not be shown (no app in the foreground, hardware busy)
+//   unlock_failed       the unlock did not succeed for another reason
+//   sign_failed         anything else; the message says what
+//   key_failed          iOS only, at create or describe: the Keychain refused
+export type FasciaKeyErrorCode =
+  | 'no_key'
+  | 'unknown_key'
+  | 'no_device_lock'
+  | 'key_invalidated'
+  | 'unlock_cancelled'
+  | 'unlock_locked_out'
+  | 'unlock_unavailable'
+  | 'unlock_failed'
+  | 'sign_failed'
+  | 'key_failed';
+
 export type AgentSlot = 'agent' | `agent:${string}`;
 export type WhichKey = 'device' | AgentSlot;
 
@@ -45,7 +72,7 @@ export type FasciaKey = {
   delete(which: WhichKey): Promise<void>;
   // Signs base64url bytes with ECDSA over SHA-256; returns a DER signature, base64url. May show the
   // unlock prompt: reason is its subtitle on Android and its text on iOS; title is Android's title
-  // (iOS shows the app's name). Fails with unlock_cancelled if the member cancels.
+  // (iOS shows the app's name). Fails with one of FasciaKeyErrorCode.
   sign(which: WhichKey, data: string, reason: string, title?: string): Promise<string>;
 };
 

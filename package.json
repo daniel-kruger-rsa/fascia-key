@@ -1,6 +1,6 @@
 {
   "name": "@fascia/key-expo",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "The Fascia passport key in the phone's secure hardware: Android Keystore or StrongBox, iOS Secure Enclave. An Expo module.",
   "license": "Apache-2.0",
   "author": "Daniel Kruger",
@@ -36,7 +36,7 @@
   ],
   "scripts": {
     "build": "tsc",
-    "check": "tsc --noEmit && node scripts/check-versions.js"
+    "check": "tsc --noEmit && node scripts/check-versions.js && node scripts/check-build.js"
   },
   "peerDependencies": {
     "expo": ">=57.0.0"

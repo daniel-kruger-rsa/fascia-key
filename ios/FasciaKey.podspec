@@ -1,6 +1,6 @@
 Pod::Spec.new do |s|
   s.name           = 'FasciaKey'
-  s.version        = '1.0.0'
+  s.version        = '1.1.0'
   s.summary        = 'The Fascia passport key in the Secure Enclave'
   s.description    = 'Makes and uses the passport key in the Secure Enclave, behind Face ID, Touch ID or the passcode.'
   s.author         = 'Fascia'

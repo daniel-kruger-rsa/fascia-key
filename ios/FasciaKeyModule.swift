@@ -43,6 +43,35 @@ final class KeyFailedException: GenericException<String> {
   override var reason: String { param }
 }
 
+// A signing failure with the same codes as Android: unlock_cancelled, unlock_locked_out,
+// unlock_unavailable, unlock_failed, no_device_lock, or sign_failed.
+final class SignException: GenericException<(String, String)> {
+  override var code: String { param.0 }
+  override var reason: String { param.1 }
+}
+
+// The code for an error from SecKeyCreateSignature. Secure Enclave keys report the unlock through
+// LocalAuthentication's codes, or as OSStatus values from Security.
+private func signCode(_ error: Error) -> String {
+  let e = error as NSError
+  if e.domain == LAError.errorDomain {
+    guard let code = LAError.Code(rawValue: e.code) else { return "unlock_failed" }
+    switch code {
+    case .userCancel, .systemCancel, .appCancel, .userFallback: return "unlock_cancelled"
+    case .biometryLockout: return "unlock_locked_out"
+    case .passcodeNotSet: return "no_device_lock"
+    case .biometryNotAvailable, .biometryNotEnrolled: return "unlock_unavailable"
+    default: return "unlock_failed"
+    }
+  }
+  switch Int32(truncatingIfNeeded: e.code) {
+  case errSecUserCanceled: return "unlock_cancelled"
+  case errSecAuthFailed: return "unlock_failed"
+  case errSecInteractionNotAllowed: return "unlock_unavailable"
+  default: return "sign_failed"
+  }
+}
+
 public class FasciaKeyModule: Module {
   public func definition() -> ModuleDefinition {
     Name("FasciaKey")
@@ -97,8 +126,8 @@ public class FasciaKeyModule: Module {
       guard let bytes = fromBase64url(data) else { throw KeyFailedException("Data is not base64url") }
       var error: Unmanaged<CFError>?
       guard let signature = SecKeyCreateSignature(key, .ecdsaSignatureMessageX962SHA256, bytes as CFData, &error) as Data? else {
-        let message = (error?.takeRetainedValue() as Error?)?.localizedDescription ?? "Signing failed"
-        throw KeyFailedException(message)
+        guard let err = error?.takeRetainedValue() as Error? else { throw SignException(("sign_failed", "Signing failed")) }
+        throw SignException((signCode(err), err.localizedDescription))
       }
       return toBase64url(signature)
     }
@@ -141,7 +170,9 @@ public class FasciaKeyModule: Module {
     let yIsOdd = raw[64] & 1 == 1
     var compressed = Data([yIsOdd ? 0x03 : 0x02])
     compressed.append(x)
-    let enclave = hasSecureEnclave()
+    // Read from the key itself, not from what was asked for at creation.
+    let attributes = SecKeyCopyAttributes(key) as? [String: Any]
+    let enclave = (attributes?[kSecAttrTokenID as String] as? String) == (kSecAttrTokenIDSecureEnclave as String)
     var out: [String: Any] = [
       "curve": "P-256",
       "publicKey": toBase64url(compressed),

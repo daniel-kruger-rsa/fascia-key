@@ -2,9 +2,10 @@ export type KeyDescription = {
     curve: 'P-256';
     publicKey: string;
     hardware: boolean;
-    securityLevel: 'strongbox' | 'tee' | 'secure-enclave' | 'software';
+    securityLevel: 'strongbox' | 'tee' | 'hardware' | 'secure-enclave' | 'software';
     userPresence?: boolean;
 };
+export type FasciaKeyErrorCode = 'no_key' | 'unknown_key' | 'no_device_lock' | 'key_invalidated' | 'unlock_cancelled' | 'unlock_locked_out' | 'unlock_unavailable' | 'unlock_failed' | 'sign_failed' | 'key_failed';
 export type AgentSlot = 'agent' | `agent:${string}`;
 export type WhichKey = 'device' | AgentSlot;
 export type FasciaKey = {
