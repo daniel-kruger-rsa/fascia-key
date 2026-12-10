@@ -26,9 +26,12 @@ against it. An SDK not in the table is not supported yet, even if the module hap
 **Tested on.** Each release is tested on these phones before it is tagged. A phone is added when a
 release has been run on it.
 
-| Phone | Android | API | Hardware the key got |
+| Phone | System | Hardware the key got | Releases run on it |
 | --- | --- | --- | --- |
-| Samsung Galaxy S21 Ultra (SM-G998B) | 15 | 35 | StrongBox |
+| Samsung Galaxy S21 Ultra (SM-G998B) | Android 15, API 35 | StrongBox | 1.0.0, 1.1.0 |
+
+Each row names the releases run on that phone. A release not named there has not been run on it.
+No iPhone has run any release yet.
 
 No phone without StrongBox has been tested yet. On such a phone the key is made in the TEE instead,
 and `describe` reports `tee`.
@@ -152,6 +155,15 @@ the key, so a phone with no fingerprint enrolled still signs.
 | `sign_failed` | Anything else when signing; the message says what | Report it |
 | `key_failed` | iOS, at `create` or `describe`: the Keychain refused | Report it |
 
+**What unlocks the key, and for how long.** One unlock covers 300 seconds, so a run of signatures
+prompts once. Unlocking the phone itself counts as that unlock: on Android, any screen unlock; on
+iOS, a Face ID or Touch ID unlock of the phone. A signature within 300 seconds of either shows no
+prompt. In words for members: whoever can unlock your phone can sign with your passport, and for
+five minutes after the phone is unlocked, signing needs no second step. A host cannot ask for a
+fingerprint or face only, or for a fresh prompt inside the 300 seconds. Both are deliberate: a member
+without a usable fingerprint must still be able to sign, and every key's rules are fixed when it is
+made, so one key cannot follow two policies.
+
 **A biometric change does not invalidate the key.** Enrolling a new fingerprint or face leaves it
 working on both platforms.
 
@@ -163,7 +175,11 @@ working on both platforms.
   the passport through a steward, keeping the same passport number.
 - **It does not encrypt.** It only makes keys and signs, which matters for export declarations.
   Sealing envelopes is done in JavaScript by `@fascia/passport-core`.
-- **Uninstalling does not revoke anything.** Android deletes the app's keys with it; iOS keeps
-  Keychain items after an app is deleted. Either way the key can no longer sign for that app. A
-  steward revokes the key if the member asks, and otherwise the member's card for it lapses at
-  its expiry.
+- **Uninstalling does not revoke anything.** A steward revokes the key if the member asks, and
+  otherwise the member's card for it lapses at its expiry.
+  - **Android** deletes the app's keys with the app. A reinstalled app has no key.
+  - **iOS** keeps Keychain items after an app is deleted. A reinstall of the same app, from the same
+    developer team, should find the old key with `exists` and sign with it. This is Apple's current
+    behaviour, not a promise Apple makes, and it has not been tested with this module yet.
+  - **`create` replaces any key already in the slot.** A host that wants a reinstall to keep the
+    passport calls `exists` first, and compares `describe`'s public key with the one it recorded.
