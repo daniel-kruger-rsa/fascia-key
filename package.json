@@ -1,0 +1,48 @@
+{
+  "name": "@fascia/key-expo",
+  "version": "1.0.0",
+  "description": "The Fascia passport key in the phone's secure hardware: Android Keystore or StrongBox, iOS Secure Enclave. An Expo module.",
+  "license": "Apache-2.0",
+  "author": "Daniel Kruger",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/daniel-kruger-rsa/fascia-key.git"
+  },
+  "homepage": "https://github.com/daniel-kruger-rsa/fascia-key#readme",
+  "bugs": "https://github.com/daniel-kruger-rsa/fascia-key/issues",
+  "keywords": [
+    "expo",
+    "react-native",
+    "keystore",
+    "strongbox",
+    "secure-enclave",
+    "p-256",
+    "fascia"
+  ],
+  "main": "build/index.js",
+  "types": "build/index.d.ts",
+  "files": [
+    "build",
+    "src",
+    "android/build.gradle",
+    "android/src",
+    "ios/*.swift",
+    "ios/*.podspec",
+    "expo-module.config.json",
+    "app.plugin.js",
+    "NOTICE",
+    "SECURITY.md",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "check": "tsc --noEmit && node scripts/check-versions.js"
+  },
+  "peerDependencies": {
+    "expo": ">=57.0.0"
+  },
+  "devDependencies": {
+    "expo": "~57.0.0",
+    "typescript": "~6.0.0"
+  }
+}

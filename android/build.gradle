@@ -1,0 +1,23 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'network.fascia.key'
+version = '1.0.0'
+
+android {
+  namespace "network.fascia.key"
+  defaultConfig {
+    versionCode 1
+    versionName "1.0.0"
+  }
+  lintOptions {
+    abortOnError false
+  }
+}
+
+dependencies {
+  // The fingerprint or PIN prompt that opens the key for signing.
+  implementation "androidx.biometric:biometric:1.1.0"
+}
